@@ -49,6 +49,13 @@ python3 generate_project.py     # 生成 JustDiary.xcodeproj
 open JustDiary.xcodeproj        # ⌘R 运行，⌘U 测试
 ```
 
+## 项目结构
+
+当前对齐版本：iOS **1.1 (2)**，与 Android 一致。
+
+
+架构、解耦规则与各界面的功能/交互说明见 [`docs/architecture.md`](docs/architecture.md)；横屏与 iPhone Duo 的维护约定见 [`docs/landscape-and-duo.md`](docs/landscape-and-duo.md)。
+
 ## 功能
 
 - **首页日历**：连续滚动的月历流（大月份标题与星期栏钉在顶部、月份之间隔一条 16pt 空隙并放小月份标题、上滑无级翻月）、年历总览，支持镜头缩放切换动画、今日圆环/选中实心圆标识、日记日期圆点标注
