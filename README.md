@@ -1,5 +1,12 @@
 # 一页时光（JustADiary）
 
+## 项目入口
+
+- 维护与协作约定：[`AGENTS.md`](AGENTS.md)
+- iOS 架构与跨端职责：[`docs/architecture.md`](docs/architecture.md)
+- 页面行为与设计规范：[`docs/screens/`](docs/screens/)
+- 文档索引：[`docs/README.md`](docs/README.md)
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/iOS-27%2B-black.svg)]()
 [![Swift](https://img.shields.io/badge/Swift-6.4-orange.svg)]()
