@@ -16,3 +16,8 @@
 - 返回手势在编辑有未保存内容时不得绕过确认；可访问性操作与触控操作等价。
 
 布局、富文本和编辑器行为详见 [`editor-format-behaviors.md`](../editor-format-behaviors.md)、[`editor-typography.md`](../editor-typography.md) 与 [`design-system.md`](../design-system.md)。
+
+
+## 日记日期归属
+
+日记日按设备本地自然日划分，零点切换。新编辑块按开始写作时刻所属日期归档；继续编辑已经打开的块时，即使跨过零点，保存仍更新原块，不会移动到新的一天。旧备份中自定义日界设置会被忽略。

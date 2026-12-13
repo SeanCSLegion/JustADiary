@@ -54,14 +54,6 @@ struct SettingsView: View {
             Button(L10n.str("settings_import_overwrite")) { vm.runImport(mode: "overwrite") }
             Button(L10n.str("cancel"), role: .cancel) {}
         }
-        .sheet(isPresented: $vm.showDayStartPicker) {
-            hourPickerSheet(title: L10n.str("settings_day_start"),
-                            hour: Binding(get: { vm.settings.dayStartHour },
-                                          set: { vm.settings.dayStartHour = $0 }),
-                            isPresented: $vm.showDayStartPicker,
-                            onApply: { vm.applyDayStart() })
-                .presentationDetents([.medium])
-        }
         .sheet(isPresented: $vm.showRemindPicker) {
             timePickerSheet(title: L10n.str("settings_remind_time"),
                             time: Binding(get: {
@@ -278,12 +270,6 @@ struct SettingsView: View {
     private var rulesCard: some View {
         card {
             sectionTitle(L10n.str("settings_section_rules"))
-            valueRow(icon: "sun.horizon", title: L10n.str("settings_day_start"),
-                     sub: L10n.str("settings_day_start_sub"),
-                     value: L10n.dayStartLabel(vm.settings.dayStartHour)) {
-                vm.showDayStartPicker = true
-            }
-            RowDivider(horizontalPadding: RowDivider.textInset)
             menuRow(icon: "calendar", title: L10n.str("settings_week_start"),
                     sub: L10n.str("settings_week_start_sub"),
                     value: vm.settings.weekStart == "sunday" ? L10n.str("settings_week_sunday") : L10n.str("settings_week_monday")) {
@@ -397,34 +383,6 @@ struct SettingsView: View {
     }
 
     // MARK: - Picker sheets
-
-    /// Hour-only wheel, for the day-start rule.
-    ///
-    /// The old sheet also showed a minute wheel whose binding could not change
-    /// anything (the rule has no minute), and labelled the hours `0…23` — which
-    /// reads wrong in a 12-hour locale. The labels are now the app's own time
-    /// strings, so they follow the device's 24-hour setting and the app language
-    /// like every other time in the UI.
-    private func hourPickerSheet(title: String, hour: Binding<Int>,
-                                 isPresented: Binding<Bool>, onApply: @escaping () -> Void) -> some View {
-        VStack(spacing: 16) {
-            GlassSheetHeader(title: title) {
-                isPresented.wrappedValue = false
-            }
-            Picker("", selection: hour) {
-                ForEach(0..<24, id: \.self) { h in
-                    Text(L10n.timeLabel(hour: h, minute: 0)).tag(h)
-                }
-            }
-            .pickerStyle(.wheel)
-            .labelsHidden()
-            GlassPrimaryButton(title: L10n.str("save"), fullWidth: true) {
-                onApply()
-                isPresented.wrappedValue = false
-            }
-        }
-        .padding(20)
-    }
 
     /// Time wheel for the reminder.
     ///

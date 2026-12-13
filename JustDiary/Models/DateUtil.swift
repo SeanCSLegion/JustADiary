@@ -48,13 +48,8 @@ nonisolated enum DateUtil {
         return calendar.date(from: comps)
     }
 
-    static func dayKeyForUtc(_ utc: Int64, dayStartHour: Int) -> String {
+    static func dayKeyForUtc(_ utc: Int64, dayStartHour: Int = 0) -> String {
         let date = Date(timeIntervalSince1970: Double(utc) / 1000.0)
-        let hour = calendar.component(.hour, from: date)
-        if hour < dayStartHour {
-            guard let prev = calendar.date(byAdding: .day, value: -1, to: date) else { return dayKeyOf(date) }
-            return dayKeyOf(prev)
-        }
         return dayKeyOf(date)
     }
 

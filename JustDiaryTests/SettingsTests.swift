@@ -66,7 +66,15 @@ final class SettingsTests: XCTestCase {
         s.defaultLocPrecision = LocPrecision.province
         s.dayStartHour = 2
         let data = try JSONEncoder().encode(s)
-        XCTAssertEqual(try JSONDecoder().decode(AppSettings.self, from: data), s)
+        var expected = s
+        expected.normalize()
+        XCTAssertEqual(try JSONDecoder().decode(AppSettings.self, from: data), expected)
+    }
+
+    func testLegacyCustomDayStartIsIgnored() throws {
+        let data = Data("{\"day_start_hour\":4}".utf8)
+        let settings = try JSONDecoder().decode(AppSettings.self, from: data)
+        XCTAssertEqual(settings.dayStartHour, 0)
     }
 
     // MARK: - 值域

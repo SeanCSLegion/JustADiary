@@ -6,7 +6,6 @@ import os
 @Observable
 final class SettingsViewModel {
     var settings = SettingsStore.load()
-    var showDayStartPicker = false
     var showRemindPicker = false
     var busyText: String?
     var resultAlert: AppAlertItem?
@@ -121,21 +120,6 @@ final class SettingsViewModel {
         Task {
             try? await Task.sleep(for: .milliseconds(800))
             await refreshStatus()
-        }
-    }
-
-    func applyDayStart() {
-        // 选择器直接绑在 `settings.dayStartHour` 上，所以取本页刚选好的值，
-        // 但只把这一项写回库里（见 `update`）。
-        let newHour = settings.dayStartHour
-        update { $0.dayStartHour = newHour }
-        Task {
-            let conflicts = await DiaryRepository.shared.recomputeDayKeys(dayStartHour: newHour)
-            DiaryRepository.shared.bumpDiaryVersion()
-            if conflicts > 0 {
-                resultAlert = AppAlertItem(title: L10n.str("settings_day_recalc_title"),
-                                           message: L10n.fmt("settings_day_recalc_msg", conflicts))
-            }
         }
     }
 

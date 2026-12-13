@@ -54,6 +54,7 @@ nonisolated final class DiaryRepository {
                 do {
                     try migrateSchema()
                     try ensureFtsTable()
+                    try normalizeDiaryDays()
                     try migrateContentFormat()
                     try backfillIndexIfNeeded()
                 } catch {
@@ -131,6 +132,47 @@ nonisolated final class DiaryRepository {
             try migrateLocationMeta()
             db.userVersion = 3
         }
+    }
+
+    /// Old versions could store different day boundaries. Reassign each diary by its earliest
+    /// block's local calendar date, merging diaries that now belong to the same date.
+    private func normalizeDiaryDays() throws {
+        guard let db else { return }
+        let rows = db.query("""
+        SELECT d.id AS id, d.day_key AS day_key, COALESCE(MIN(b.start_time_utc), 0) AS first_utc
+        FROM diary d LEFT JOIN edit_block b ON b.diary_id = d.id GROUP BY d.id;
+        """)
+        var groups: [String: [(id: Int64, oldKey: String)]] = [:]
+        for row in rows {
+            let first = (row["first_utc"] as? Int64) ?? 0
+            guard first > 0 else { continue }
+            let key = DateUtil.dayKeyForUtc(first)
+            groups[key, default: []].append(((row["id"] as? Int64) ?? 0, (row["day_key"] as? String) ?? ""))
+        }
+        let unchanged = groups.allSatisfy { key, group in group.count == 1 && group[0].oldKey == key }
+        guard !unchanged else { return }
+        try db.inTransaction {
+            var survivors: [(id: Int64, key: String)] = []
+            for (key, group) in groups {
+                let survivor = group.first(where: { $0.oldKey == key }) ?? group.min(by: { $0.id < $1.id })!
+                for row in group where row.id != survivor.id {
+                    try db.execute("UPDATE edit_block SET diary_id = ? WHERE diary_id = ?;", [survivor.id, row.id])
+                    try db.execute("DELETE FROM diary WHERE id = ?;", [row.id])
+                }
+                survivors.append((survivor.id, key))
+            }
+            for row in survivors { try db.execute("UPDATE diary SET day_key = ? WHERE id = ?;", ["tmp#\(row.id)", row.id]) }
+            for row in survivors {
+                let texts = db.query("SELECT search_text FROM edit_block WHERE diary_id = ? ORDER BY start_time_utc;", [row.id])
+                    .compactMap { $0["search_text"] as? String }.filter { !$0.isEmpty }
+                let text = texts.joined(separator: " ")
+                try db.execute("UPDATE diary SET day_key = ?, summary = ?, search_text = ? WHERE id = ?;",
+                               [row.key, String(text.prefix(40)), text, row.id])
+            }
+            try db.execute("DELETE FROM diary_flag;")
+            try db.execute("INSERT OR IGNORE INTO diary_flag(day_key) SELECT day_key FROM diary;")
+        }
+        try rebuildSearchIndex()
     }
 
     private func migrateLocationMeta() throws {
@@ -732,66 +774,12 @@ nonisolated final class DiaryRepository {
                     }
                 }
             }
+            try normalizeDiaryDays()
             try mainDb.execute("DELETE FROM diary_flag;")
             try mainDb.execute("INSERT OR IGNORE INTO diary_flag(day_key) SELECT day_key FROM diary;")
             try rebuildSearchIndex()
         }
         stats = working
-    }
-
-    // MARK: - Day key recompute
-
-    func recomputeDayKeys(dayStartHour: Int) async -> Int {
-        (try? await runOnQueue { [self] in
-            guard let db else { return 0 }
-            let rows = db.query("""
-            SELECT d.id AS id, d.day_key AS day_key, d.created_utc AS created_utc,
-                   COALESCE(MIN(b.start_time_utc), 0) AS first_utc
-            FROM diary d LEFT JOIN edit_block b ON b.diary_id = d.id
-            GROUP BY d.id;
-            """)
-            var newKeys: [Int64: String] = [:]
-            var holderOf: [String: Int64] = [:]
-            for r in rows {
-                let id = (r["id"] as? Int64) ?? 0
-                let firstUtc = (r["first_utc"] as? Int64) ?? 0
-                var key = (r["day_key"] as? String) ?? ""
-                if firstUtc > 0 {
-                    key = DateUtil.dayKeyForUtc(firstUtc, dayStartHour: dayStartHour)
-                }
-                newKeys[id] = key
-                holderOf[key] = id
-            }
-            var conflicts = 0
-            var moverIds: [Int64] = []
-            var finalKeys: [Int64: String] = [:]
-            for r in rows {
-                let id = (r["id"] as? Int64) ?? 0
-                let oldKey = (r["day_key"] as? String) ?? ""
-                let newKey = newKeys[id] ?? oldKey
-                if newKey == oldKey { continue }
-                let currentHolder = holderOf[oldKey]
-                if currentHolder == nil || currentHolder != id {
-                    if currentHolder != nil, let ch = currentHolder, !moverIds.contains(ch) {
-                        if newKeys[ch] != oldKey {
-                            conflicts += 1
-                            continue
-                        }
-                    }
-                }
-                moverIds.append(id)
-                finalKeys[id] = newKey
-            }
-            for id in moverIds {
-                try db.execute("UPDATE diary SET day_key = ? WHERE id = ?;", ["tmp#\(id)", id])
-            }
-            for (id, key) in finalKeys {
-                try db.execute("UPDATE diary SET day_key = ? WHERE id = ?;", [key, id])
-            }
-            try db.execute("DELETE FROM diary_flag;")
-            try db.execute("INSERT OR IGNORE INTO diary_flag(day_key) SELECT day_key FROM diary;")
-            return conflicts
-        }) ?? 0
     }
 
     // MARK: - Region backfill

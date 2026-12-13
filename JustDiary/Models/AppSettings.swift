@@ -1,7 +1,8 @@
 import Foundation
 
 nonisolated struct AppSettings: Codable, Equatable {
-    var dayStartHour: Int = 4
+    /// Retained only to decode legacy stored settings and .jdiary backups. The diary day is always local midnight.
+    var dayStartHour: Int = 0
     /// 是否自动记录并**显示**「开始时间」（对应设置项 `settings_auto_time`）。
     ///
     /// 这是**显示开关**：关闭时只隐藏编辑器时间胶囊、阅读页时间、首页时间行
@@ -40,7 +41,8 @@ nonisolated struct AppSettings: Codable, Equatable {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = AppSettings()
-        dayStartHour = try c.decodeIfPresent(Int.self, forKey: .dayStartHour) ?? d.dayStartHour
+        _ = try c.decodeIfPresent(Int.self, forKey: .dayStartHour)
+        dayStartHour = 0
         autoTime = try c.decodeIfPresent(Bool.self, forKey: .autoTime) ?? d.autoTime
         autoLoc = try c.decodeIfPresent(Bool.self, forKey: .autoLoc) ?? d.autoLoc
         shareLocPrecision = try c.decodeIfPresent(String.self, forKey: .shareLocPrecision) ?? d.shareLocPrecision
@@ -85,7 +87,7 @@ nonisolated struct AppSettings: Codable, Equatable {
         if defaultLocPrecision != LocPrecision.auto, !LocPrecision.all.contains(defaultLocPrecision) {
             defaultLocPrecision = LocPrecision.auto
         }
-        dayStartHour = min(max(dayStartHour, 0), 23)
+        dayStartHour = 0
         remindHour = min(max(remindHour, 0), 23)
         remindMinute = min(max(remindMinute, 0), 59)
     }
@@ -101,7 +103,7 @@ nonisolated enum SettingsStore {
         if let value = cached.value { return value }
         let d = defaults
         var s = AppSettings()
-        s.dayStartHour = d.object(forKey: "day_start_hour") as? Int ?? 4
+        s.dayStartHour = 0
         s.autoTime = d.object(forKey: "auto_time") as? Bool ?? true
         s.autoLoc = d.object(forKey: "auto_loc") as? Bool ?? true
         s.shareLocPrecision = d.string(forKey: "share_loc_precision") ?? LocPrecision.district
@@ -123,7 +125,7 @@ nonisolated enum SettingsStore {
         s.normalize()
         cached.value = s
         let d = defaults
-        d.set(s.dayStartHour, forKey: "day_start_hour")
+        d.set(0, forKey: "day_start_hour")
         d.set(s.autoTime, forKey: "auto_time")
         d.set(s.autoLoc, forKey: "auto_loc")
         d.set(s.shareLocPrecision, forKey: "share_loc_precision")
